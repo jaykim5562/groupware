@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback, useRef, useState, useEffect } from 'react';
 import type { Editor } from '@tiptap/react';
 import type { ToolbarProps } from './types';
 import {
@@ -32,6 +32,10 @@ import {
     Minus,
     Quote,
     Code,
+    PaintBucket,
+    Indent,
+    Outdent,
+    Sparkles,
 } from 'lucide-react';
 
 /* ─────────────────────────── 타입 ─────────────────────────── */
@@ -50,6 +54,7 @@ function ToolbarButton({ onClick, isActive, disabled, title, children }: Toolbar
     return (
         <button
             type="button"
+            onMouseDown={(e) => e.preventDefault()}
             onClick={onClick}
             disabled={disabled}
             title={title}
@@ -71,17 +76,191 @@ function Divider() {
     return <div className="w-px h-6 bg-gray-200 mx-1" />;
 }
 
+/* ─────────────── 색상 팔레트 팝업 컴포넌트 ─────────────── */
+
+interface ColorPopupProps {
+    title: string;
+    colors: { color: string; label: string }[];
+    isOpen: boolean;
+    onClose: () => void;
+    onSelect: (color: string) => void;
+    onReset: () => void;
+}
+
+function ColorPopup({ title, colors, isOpen, onClose, onSelect, onReset }: ColorPopupProps) {
+    const popupRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        if (!isOpen) return;
+        const handler = (e: MouseEvent) => {
+            if (popupRef.current && !popupRef.current.contains(e.target as Node)) {
+                onClose();
+            }
+        };
+        // 약간의 지연을 두어 toggle 버튼의 click이 끝난 후에 리스너 등록
+        const timer = setTimeout(() => {
+            document.addEventListener('mousedown', handler);
+        }, 10);
+        return () => {
+            clearTimeout(timer);
+            document.removeEventListener('mousedown', handler);
+        };
+    }, [isOpen, onClose]);
+
+    if (!isOpen) return null;
+
+    return (
+        <div
+            ref={popupRef}
+            className="editor-popup"
+            onMouseDown={(e) => e.preventDefault()}
+        >
+            <div className="editor-popup-title">{title}</div>
+            <div className="editor-color-grid">
+                {colors.map((c) => (
+                    <button
+                        key={c.color}
+                        type="button"
+                        title={c.label}
+                        onMouseDown={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            onSelect(c.color);
+                        }}
+                        className="editor-color-swatch"
+                        style={{ backgroundColor: c.color }}
+                    />
+                ))}
+            </div>
+            <button
+                type="button"
+                onMouseDown={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onReset();
+                }}
+                className="editor-popup-reset"
+            >
+                {title} 초기화
+            </button>
+        </div>
+    );
+}
+
+/* ─────────────── 특수문자 팝업 컴포넌트 ─────────────── */
+
+interface SpecialCharPopupProps {
+    isOpen: boolean;
+    onClose: () => void;
+    onSelect: (char: string) => void;
+}
+
+function SpecialCharPopup({ isOpen, onClose, onSelect }: SpecialCharPopupProps) {
+    const popupRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        if (!isOpen) return;
+        const handler = (e: MouseEvent) => {
+            if (popupRef.current && !popupRef.current.contains(e.target as Node)) {
+                onClose();
+            }
+        };
+        const timer = setTimeout(() => {
+            document.addEventListener('mousedown', handler);
+        }, 10);
+        return () => {
+            clearTimeout(timer);
+            document.removeEventListener('mousedown', handler);
+        };
+    }, [isOpen, onClose]);
+
+    if (!isOpen) return null;
+
+    return (
+        <div
+            ref={popupRef}
+            className="editor-popup editor-popup-wide"
+            onMouseDown={(e) => e.preventDefault()}
+        >
+            <div className="editor-popup-title">특수문자</div>
+            <div className="editor-special-char-grid">
+                {SPECIAL_CHARS.map((char, idx) => (
+                    <button
+                        key={idx}
+                        type="button"
+                        onMouseDown={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            onSelect(char);
+                        }}
+                        className="editor-special-char-btn"
+                        title={char}
+                    >
+                        {char}
+                    </button>
+                ))}
+            </div>
+        </div>
+    );
+}
+
+/* ─────────────── 상수: 색상 팔레트 ─────────────── */
+
+const TEXT_COLORS = [
+    { color: '#000000', label: '검정' },
+    { color: '#DC2626', label: '빨강' },
+    { color: '#EA580C', label: '주황' },
+    { color: '#CA8A04', label: '노랑' },
+    { color: '#16A34A', label: '초록' },
+    { color: '#2563EB', label: '파랑' },
+    { color: '#7C3AED', label: '보라' },
+    { color: '#DB2777', label: '분홍' },
+    { color: '#64748B', label: '회색' },
+    { color: '#0F766E', label: '청록' },
+];
+
+const HIGHLIGHT_COLORS = [
+    { color: '#FEF08A', label: '노랑 형광' },
+    { color: '#BBF7D0', label: '초록 형광' },
+    { color: '#FBCFE8', label: '분홍 형광' },
+    { color: '#BFDBFE', label: '파랑 형광' },
+    { color: '#FED7AA', label: '주황 형광' },
+    { color: '#E9D5FF', label: '보라 형광' },
+];
+
+const FONT_SIZES = [
+    { value: '11px', label: '11' },
+    { value: '12px', label: '12' },
+    { value: '13px', label: '13' },
+    { value: '14px', label: '14' },
+    { value: '15px', label: '15' },
+    { value: '16px', label: '16' },
+    { value: '18px', label: '18' },
+    { value: '20px', label: '20' },
+    { value: '22px', label: '22' },
+    { value: '24px', label: '24' },
+    { value: '28px', label: '28' },
+    { value: '32px', label: '32' },
+];
+
+/* ─────────────── 상수: 한국 문서 특수문자 ─────────────── */
+
+const SPECIAL_CHARS = [
+    '★', '☆', '※', '◎', '○', '●', '■', '□',
+    '◆', '◇', '▲', '△', '▼', '▽', '◁', '▷',
+    '→', '←', '↑', '↓', '↔', '⇒', '⇐', '⇔',
+    '①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧',
+    '㉠', '㉡', '㉢', '㉣', '㉤', '㈜', '㈔', '㈀',
+    '♠', '♣', '♥', '♦', '☎', '✓', '✗', '⊙',
+];
+
 /* ────────────────────── 메인 툴바 컴포넌트 ────────────────────── */
 
-/**
- * Toolbar — 에디터 모드에 따라 동적으로 구성되는 서식 툴바
- *
- * - basic:    기본 서식 (Bold, Italic 등) + 목록 + 링크/이미지
- * - approval: + 표 삽입·편집 버튼
- * - admin:    + 표 + 변수 삽입 버튼
- */
 export default function Toolbar({ editor, mode, uploadHandler }: ToolbarProps) {
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const [fontColorOpen, setFontColorOpen] = useState(false);
+    const [highlightColorOpen, setHighlightColorOpen] = useState(false);
+    const [specialCharOpen, setSpecialCharOpen] = useState(false);
 
     const handleImageUpload = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -92,7 +271,6 @@ export default function Toolbar({ editor, mode, uploadHandler }: ToolbarProps) {
             if (uploadHandler) {
                 url = await uploadHandler(file);
             } else {
-                // 기본 핸들러: Base64 인라인 삽입
                 url = await new Promise<string>((resolve) => {
                     const reader = new FileReader();
                     reader.onload = () => resolve(reader.result as string);
@@ -104,7 +282,6 @@ export default function Toolbar({ editor, mode, uploadHandler }: ToolbarProps) {
             console.error('이미지 업로드 실패:', err);
         }
 
-        // 입력 초기화
         if (fileInputRef.current) fileInputRef.current.value = '';
     }, [editor, uploadHandler]);
 
@@ -114,7 +291,7 @@ export default function Toolbar({ editor, mode, uploadHandler }: ToolbarProps) {
         const previousUrl = editor.getAttributes('link').href || '';
         const url = window.prompt('링크 URL을 입력하세요:', previousUrl);
 
-        if (url === null) return; // 취소
+        if (url === null) return;
 
         if (url === '') {
             editor.chain().focus().extendMarkRange('link').unsetLink().run();
@@ -135,24 +312,67 @@ export default function Toolbar({ editor, mode, uploadHandler }: ToolbarProps) {
         editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
     }, [editor]);
 
+    const handleSetFontSize = useCallback((size: string) => {
+        if (!editor) return;
+        if (size === '') {
+            (editor.chain().focus() as any).unsetFontSize().run();
+        } else {
+            (editor.chain().focus() as any).setFontSize(size).run();
+        }
+    }, [editor]);
+
+    // 색상 핸들러들 - onMouseDown에서 직접 호출되므로 focus 유지
+    const handleSetColor = useCallback((color: string) => {
+        if (!editor) return;
+        editor.chain().focus().setColor(color).run();
+        setFontColorOpen(false);
+    }, [editor]);
+
+    const handleUnsetColor = useCallback(() => {
+        if (!editor) return;
+        editor.chain().focus().unsetColor().run();
+        setFontColorOpen(false);
+    }, [editor]);
+
+    const handleSetHighlight = useCallback((color: string) => {
+        if (!editor) return;
+        editor.chain().focus().toggleHighlight({ color }).run();
+        setHighlightColorOpen(false);
+    }, [editor]);
+
+    const handleUnsetHighlight = useCallback(() => {
+        if (!editor) return;
+        editor.chain().focus().unsetHighlight().run();
+        setHighlightColorOpen(false);
+    }, [editor]);
+
+    const handleInsertSpecialChar = useCallback((char: string) => {
+        if (!editor) return;
+        editor.chain().focus().insertContent(char).run();
+        setSpecialCharOpen(false);
+    }, [editor]);
+
     if (!editor) return null;
 
     const iconSize = 16;
 
+    // 현재 글자 크기 가져오기
+    const currentFontSize = editor.getAttributes('textStyle')?.fontSize || '';
+
     return (
-        <div className="editor-toolbar flex flex-wrap items-center gap-0.5 px-3 py-2 border-b border-gray-200 bg-gray-50/80 backdrop-blur-sm rounded-t-2xl">
+        <div className="editor-toolbar sticky top-0 z-20 flex flex-wrap items-center gap-0.5 px-3 py-2 border-b border-gray-200 bg-gray-50/80 backdrop-blur-sm rounded-t-2xl">
             {/* ── 실행취소/다시실행 ── */}
             <ToolbarButton
                 onClick={() => editor.chain().focus().undo().run()}
                 disabled={!editor.can().undo()}
-                title="실행 취소"
+                title="실행취소 (Ctrl+Z)"
             >
                 <Undo size={iconSize} />
             </ToolbarButton>
             <ToolbarButton
                 onClick={() => editor.chain().focus().redo().run()}
                 disabled={!editor.can().redo()}
-                title="다시 실행"
+                title="다시실행 (Ctrl+Y)"
             >
                 <Redo size={iconSize} />
             </ToolbarButton>
@@ -181,6 +401,24 @@ export default function Toolbar({ editor, mode, uploadHandler }: ToolbarProps) {
             >
                 <Heading3 size={iconSize} />
             </ToolbarButton>
+
+            <Divider />
+
+            {/* ── 글자 크기 ── */}
+            <div className="relative" title="글자 크기">
+                <select
+                    value={currentFontSize}
+                    onChange={(e) => handleSetFontSize(e.target.value)}
+                    className="editor-font-size-select"
+                >
+                    <option value="">크기</option>
+                    {FONT_SIZES.map((s) => (
+                        <option key={s.value} value={s.value}>
+                            {s.label}
+                        </option>
+                    ))}
+                </select>
+            </div>
 
             <Divider />
 
@@ -230,6 +468,52 @@ export default function Toolbar({ editor, mode, uploadHandler }: ToolbarProps) {
 
             <Divider />
 
+            {/* ── 글자색 팔레트 ── */}
+            <div className="relative">
+                <ToolbarButton
+                    onClick={() => {
+                        setFontColorOpen(!fontColorOpen);
+                        setHighlightColorOpen(false);
+                        setSpecialCharOpen(false);
+                    }}
+                    title="글자색"
+                >
+                    <Palette size={iconSize} />
+                </ToolbarButton>
+                <ColorPopup
+                    title="글자색"
+                    colors={TEXT_COLORS}
+                    isOpen={fontColorOpen}
+                    onClose={() => setFontColorOpen(false)}
+                    onSelect={handleSetColor}
+                    onReset={handleUnsetColor}
+                />
+            </div>
+
+            {/* ── 글자 배경색 팔레트 ── */}
+            <div className="relative">
+                <ToolbarButton
+                    onClick={() => {
+                        setHighlightColorOpen(!highlightColorOpen);
+                        setFontColorOpen(false);
+                        setSpecialCharOpen(false);
+                    }}
+                    title="글자 배경색"
+                >
+                    <PaintBucket size={iconSize} />
+                </ToolbarButton>
+                <ColorPopup
+                    title="배경색"
+                    colors={HIGHLIGHT_COLORS}
+                    isOpen={highlightColorOpen}
+                    onClose={() => setHighlightColorOpen(false)}
+                    onSelect={handleSetHighlight}
+                    onReset={handleUnsetHighlight}
+                />
+            </div>
+
+            <Divider />
+
             {/* ── 정렬 ── */}
             <ToolbarButton
                 onClick={() => editor.chain().focus().setTextAlign('left').run()}
@@ -258,6 +542,22 @@ export default function Toolbar({ editor, mode, uploadHandler }: ToolbarProps) {
                 title="양쪽 정렬"
             >
                 <AlignJustify size={iconSize} />
+            </ToolbarButton>
+
+            <Divider />
+
+            {/* ── 들여쓰기 ── */}
+            <ToolbarButton
+                onClick={() => (editor.commands as any).indent()}
+                title="들여쓰기 (Tab)"
+            >
+                <Indent size={iconSize} />
+            </ToolbarButton>
+            <ToolbarButton
+                onClick={() => (editor.commands as any).outdent()}
+                title="내어쓰기 (Shift+Tab)"
+            >
+                <Outdent size={iconSize} />
             </ToolbarButton>
 
             <Divider />
@@ -314,6 +614,25 @@ export default function Toolbar({ editor, mode, uploadHandler }: ToolbarProps) {
                 onChange={handleImageUpload}
                 className="hidden"
             />
+
+            {/* ── 특수문자 삽입 ── */}
+            <div className="relative">
+                <ToolbarButton
+                    onClick={() => {
+                        setSpecialCharOpen(!specialCharOpen);
+                        setFontColorOpen(false);
+                        setHighlightColorOpen(false);
+                    }}
+                    title="특수문자 삽입"
+                >
+                    <Sparkles size={iconSize} />
+                </ToolbarButton>
+                <SpecialCharPopup
+                    isOpen={specialCharOpen}
+                    onClose={() => setSpecialCharOpen(false)}
+                    onSelect={handleInsertSpecialChar}
+                />
+            </div>
 
             {/* ── 표 관련 (approval, admin 모드) ── */}
             {(mode === 'approval' || mode === 'admin') && (

@@ -225,6 +225,15 @@
   color: #1d4ed8;
 }
 
+/* ── 인라인 서식 color 상속 (Tailwind prose override 방지) ── */
+.tiptap-editor strong,
+.tiptap-editor b,
+.tiptap-editor em,
+.tiptap-editor u,
+.tiptap-editor s {
+  color: inherit;
+}
+
 /* 형광펜 */
 .tiptap-editor mark {
   background-color: #fef08a;
@@ -345,4 +354,148 @@
 .editor-toolbar {
   border-bottom: 1px solid #e2e8f0;
   background: linear-gradient(180deg, #f8fafc, #f1f5f9);
+}
+
+/* ── 글자 크기 드롭다운 ── */
+.editor-font-size-select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 0.25rem 1.5rem 0.25rem 0.5rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.5rem;
+  font-size: 0.8125rem;
+  color: #475569;
+  background-color: #fff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.35rem center;
+  cursor: pointer;
+  transition: all 0.15s;
+  min-width: 52px;
+  height: 30px;
+}
+
+.editor-font-size-select:hover {
+  border-color: #94a3b8;
+  background-color: #f8fafc;
+}
+
+.editor-font-size-select:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15);
+}
+
+/* ── 팝업 공통 ── */
+.editor-popup {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.75rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.06);
+  padding: 0.75rem;
+  min-width: 160px;
+  animation: editorPopupIn 0.15s ease-out;
+}
+
+.editor-popup-wide {
+  min-width: 260px;
+}
+
+@keyframes editorPopupIn {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-4px) scale(0.97);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+}
+
+.editor-popup-title {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 0.5rem;
+  padding-bottom: 0.375rem;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+/* ── 컬러 팔레트 그리드 ── */
+.editor-color-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.375rem;
+  margin-bottom: 0.5rem;
+}
+
+.editor-color-swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 0.375rem;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: all 0.15s;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1);
+}
+
+.editor-color-swatch:hover {
+  transform: scale(1.15);
+  border-color: #3b82f6;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+.editor-popup-reset {
+  width: 100%;
+  padding: 0.375rem;
+  font-size: 0.75rem;
+  color: #64748b;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.375rem;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.editor-popup-reset:hover {
+  background: #f1f5f9;
+  color: #334155;
+}
+
+/* ── 특수문자 그리드 ── */
+.editor-special-char-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 0.25rem;
+}
+
+.editor-special-char-btn {
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.375rem;
+  font-size: 0.9375rem;
+  color: #334155;
+  background: #fff;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.editor-special-char-btn:hover {
+  background: #eff6ff;
+  border-color: #3b82f6;
+  color: #1d4ed8;
+  transform: scale(1.1);
+  box-shadow: 0 2px 4px rgba(59, 130, 246, 0.15);
 }

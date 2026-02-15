@@ -1,0 +1,204 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  USER
+}
+
+enum ApprovalStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum BoardType {
+  NOTICE
+  DEPARTMENT
+  GENERAL
+}
+
+model User {
+  id            String         @id @default(uuid())
+  email         String         @unique
+  password      String
+  name          String
+  employeeId    String         @unique // 사번
+  position      String         // 직급
+  role          Role           @default(USER)
+
+  departmentId  String?
+  department    Department?    @relation(fields: [departmentId], references: [id])
+
+  managerId     String?
+  manager       User?          @relation("ManagerRelation", fields: [managerId], references: [id])
+  subordinates  User[]         @relation("ManagerRelation")
+
+  posts         Post[]
+  approvals     ApprovalDoc[]
+  approvalLines ApprovalLine[]
+  auditLogs     AuditLog[]
+  attendances   Attendance[]
+  templates     ApprovalTemplate[] @relation("TemplateCreator")
+
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@map("users")
+}
+
+model Department {
+  id        String       @id @default(uuid())
+  name      String
+  code      String       @unique // 부서 코드
+
+  parentId  String?
+  parent    Department?  @relation("DepartmentTree", fields: [parentId], references: [id])
+  children  Department[] @relation("DepartmentTree")
+
+  users     User[]
+
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@map("departments")
+}
+
+model Board {
+  id        String    @id @default(uuid())
+  name      String
+  type      BoardType @default(GENERAL)
+  posts     Post[]
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@map("boards")
+}
+
+model Post {
+  id        String   @id @default(uuid())
+  title     String
+  content   String   @db.Text
+  views     Int      @default(0)
+
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id])
+
+  boardId   String
+  board     Board    @relation(fields: [boardId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("posts")
+}
+
+model ApprovalTemplate {
+  id          String        @id @default(uuid())
+  name        String        // 양식 이름 (e.g., "휴가 신청서", "출장 보고서")
+  description String?       // 양식 설명
+  content     String        @db.Text // HTML 양식 본문
+  isActive    Boolean       @default(true)
+
+  creatorId   String
+  creator     User          @relation("TemplateCreator", fields: [creatorId], references: [id])
+
+  approvalDocs ApprovalDoc[]
+
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@map("approval_templates")
+}
+
+model ApprovalDoc {
+  id          String         @id @default(uuid())
+  title       String
+  content     String         @db.Text
+  status      ApprovalStatus @default(DRAFT)
+
+  requesterId String
+  requester   User           @relation(fields: [requesterId], references: [id])
+
+  templateId  String?
+  template    ApprovalTemplate? @relation(fields: [templateId], references: [id])
+
+  lines       ApprovalLine[]
+
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@map("approval_docs")
+}
+
+model ApprovalLine {
+  id         String         @id @default(uuid())
+  step       Int            // 결재 순서
+  status     ApprovalStatus @default(PENDING)
+  comment    String?
+
+  approverId String
+  approver   User           @relation(fields: [approverId], references: [id])
+
+  approvalId String
+  approval   ApprovalDoc    @relation(fields: [approvalId], references: [id])
+
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  @@map("approval_lines")
+}
+
+enum AttendanceStatus {
+  NORMAL      // 정상
+  LATE        // 지각
+  EARLY_LEAVE // 조퇴
+  ABSENT      // 결근
+}
+
+model Attendance {
+  id        String           @id @default(uuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date      DateTime         @db.Date
+  clockIn   DateTime?
+  clockOut  DateTime?
+  status    AttendanceStatus @default(NORMAL)
+  memo      String?
+
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@unique([userId, date])
+  @@map("attendances")
+  @@index([userId])
+  @@index([date])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String
+  action    String   // e.g., "LOGIN", "LOGOUT", "UPDATE_USER"
+  ipAddress String?
+  userAgent String?
+  metadata  Json?    // 추가 정보 (선택)
+  createdAt DateTime @default(now())
+  
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("audit_logs")
+  @@index([userId])
+  @@index([createdAt])
+}
